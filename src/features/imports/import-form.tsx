@@ -100,6 +100,7 @@ export function ImportForm({ onImported }: { onImported: () => Promise<void> }) 
         Object.assign(total, await api<Result>("imports", "POST", { format, text }));
         sent++;
       }
+      await onImported().catch(() => undefined);
       setMessage(`${total.added} added · ${total.duplicates} duplicates · ${total.invalid} invalid`);
       setText("");
       setParsed(undefined);
@@ -107,9 +108,10 @@ export function ImportForm({ onImported }: { onImported: () => Promise<void> }) 
     } catch (error) {
       const progress = sent ? ` ${total.added} links were added before the error.` : "";
       setMessage(`${(error as Error).message}${progress}`);
+      // Some batches may have been saved before the error.
+      if (sent) await onImported().catch(() => undefined);
     } finally {
       setBusy(false);
-      await onImported().catch(() => undefined);
     }
   }
 

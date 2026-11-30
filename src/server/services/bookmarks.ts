@@ -63,7 +63,9 @@ export async function updateBookmark(id: string, changes: { status?: BookmarkSta
 
     if (changes.topics) {
       await tx.delete(bookmarkTopics).where(eq(bookmarkTopics.bookmarkId, id));
-      const names = new Map(changes.topics.map((name) => [name.toLowerCase(), name]));
+      // Keep the first spelling when the same topic appears with different capitalization.
+      const names = new Map<string, string>();
+      for (const name of changes.topics) if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
       for (const name of names.values()) {
         const [match] = await tx.select().from(topics).where(sql`${topics.name} = ${name} COLLATE NOCASE`)
           .orderBy(asc(topics.name)).limit(1);
