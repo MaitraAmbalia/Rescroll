@@ -39,7 +39,8 @@ export async function respondUnlocked(request: Request, action: () => Promise<un
 async function handle(request: Request, action: () => Promise<unknown>, status: number, headers: Record<string, string>) {
   try {
     const host = request.headers.get("host") ?? new URL(request.url).host;
-    if (!/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(host)) {
+    // A non-loopback host is allowed only when src/proxy.ts is enforcing ACCESS_PASSWORD.
+    if (!process.env.ACCESS_PASSWORD && !/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(host)) {
       throw new ApiError(403, "Use a loopback address to access the local API.");
     }
     return Response.json(await action(), { status, headers: { ...headers, "Cache-Control": "no-store" } });
@@ -66,7 +67,11 @@ export async function readJson<T>(request: Request, schema: z.ZodType<T>, option
   const origin = request.headers.get("origin");
   const requestUrl = new URL(request.url);
   const host = request.headers.get("host") ?? requestUrl.host;
-  const sameOrigin = origin === new URL(requestUrl.protocol + "//" + host).origin;
+  // Behind a tunnel the browser origin is the public HTTPS hostname.
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+  const sameOrigin = origin === new URL(requestUrl.protocol + "//" + host).origin
+    || (!!process.env.ACCESS_PASSWORD && !!forwardedHost && origin === `${forwardedProto}://${forwardedHost}`);
   if (origin && !sameOrigin && !(options.allowExtensions && extensionOrigin.test(origin))) {
     throw new ApiError(403, "Requests from another origin are disabled.");
   }
