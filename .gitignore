@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.env*
+!.env.example
+data/*
+!data/.gitkeep
+!data/README.md
+*.log
+.DS_Store
+.artifacts/
+
+# Private chat exports and local tool output
+ChatExport_*/
+tsconfig.tsbuildinfo
