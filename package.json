@@ -11,7 +11,8 @@
     "check": "npm run lint && npm run typecheck",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "classify": "node scripts/classify.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

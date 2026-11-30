@@ -69,6 +69,16 @@ ANTHROPIC_MODEL=
 
 Fill in an API key and a model ID available to its Claude Console workspace. Leave `AI_PROVIDER=none` for local development without API calls. The current import, learning, and review workflows run without invoking the provider. A synthetic excerpt smoke test is the first Claude integration milestone. See [Claude integration](docs/CLAUDE.md) for request design, costs, and failure handling.
 
+To summarize and classify every bookmark that has saved text, keep `npm run dev` running and use:
+
+```powershell
+npm run classify -- --dry-run             # count what would be sent
+npm run classify -- --source x --limit 5  # try a few first
+npm run classify                          # everything not yet classified
+```
+
+The script calls the same enrich endpoint as the Library, skips items already classified, and stops on credential or rate-limit errors. Bare links without text are skipped because Claude only reads text you saved.
+
 ## Project map
 
 | Path | Responsibility |
