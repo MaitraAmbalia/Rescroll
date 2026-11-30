@@ -56,4 +56,12 @@ export type Bookmark = {
   description: string;
   url: string;
   question?: { prompt: string; answer: string };
+  /** Claude's one-line takeaway, when the item has been summarized. */
+  takeaway?: string;
+  /** Where the bookmark came from, such as "WhatsApp" or "@user on X". */
+  origin?: string;
+  /** Short display date for when the item was posted or saved. */
+  date?: string;
+  /** Source kind used by Library filters. */
+  kind?: "manual" | "whatsapp" | "reddit" | "x";
 };

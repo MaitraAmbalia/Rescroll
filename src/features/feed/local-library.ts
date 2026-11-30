@@ -1,4 +1,4 @@
-import { Bookmark as BookmarkIcon, MessageCircle } from "lucide-react";
+import { formatDate, headlineFrom, hostOf, siteOf, titleFromUrl } from "@/features/bookmarks/display";
 import { useCallback, useEffect, useState } from "react";
 import type { Bookmark } from "./sample-bookmarks";
 
@@ -12,6 +12,8 @@ export type SavedBookmark = {
   takeaway: string | null;
   author: string | null;
   enrichedAt: string | null;
+  postedAt: string | null;
+  createdAt: string;
   status: "inbox" | "learning" | "completed" | "archived";
   topics: { id: string; name: string }[];
 };
@@ -99,17 +101,26 @@ export function useLocalLibrary() {
 const sourceLabels = { manual: "Saved link", whatsapp: "WhatsApp", reddit: "Reddit", x: "X" };
 
 export function toDeckBookmark(item: SavedBookmark, question?: ReviewCard): Bookmark {
-  const url = new URL(item.url);
-  const path = url.pathname === "/" ? "" : url.pathname.replace(/\/$/, "");
+  const site = siteOf(item.url, item.source);
+  const text = item.rawText?.trim() ?? "";
+  // Posts carry their own words, so lead with them instead of the link.
+  const fromText = !item.summary && item.source === "x" && text ? headlineFrom(text) : null;
+  const title = fromText?.headline || (item.title && !(item.source === "x" && item.title.startsWith("@")) ? item.title : titleFromUrl(item.url));
+  const description = item.summary ?? (fromText ? fromText.body : text);
+  const origin = item.source === "x" && item.author ? `${item.author} on X` : sourceLabels[item.source];
   return {
     id: item.id,
-    topic: item.topics[0]?.name ?? sourceLabels[item.source],
-    source: url.hostname.replace(/^www\./, ""),
-    title: item.title ?? (url.hostname.replace(/^www\./, "") + path),
-    description: [item.summary ?? item.rawText ?? "", item.takeaway ? `Takeaway: ${item.takeaway}` : ""].filter(Boolean).join(" · "),
+    topic: item.topics[0]?.name ?? site.label,
+    source: hostOf(item.url),
+    title,
+    description,
+    takeaway: item.takeaway ?? undefined,
+    origin,
+    date: formatDate(item.postedAt ?? item.createdAt),
+    kind: item.source,
     url: item.url,
-    Icon: item.source === "whatsapp" ? MessageCircle : BookmarkIcon,
-    theme: item.source === "whatsapp" ? "green" : item.source === "reddit" ? "orange" : "violet",
+    Icon: site.Icon,
+    theme: site.theme,
     question,
   };
 }

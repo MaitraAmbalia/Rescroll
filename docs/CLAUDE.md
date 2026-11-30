@@ -1,6 +1,6 @@
 # Claude API integration
 
-Claude handles the steps that need language understanding. The configured integration point is `src/server/ai/provider.ts`. It selects the model server-side through the AI SDK Anthropic adapter. Generation calls and validation still need implementation.
+Claude handles the steps that need language understanding. `src/server/ai/provider.ts` creates the official Anthropic TypeScript SDK client server-side. Prompts and Zod output schemas live in `src/server/ai/prompts/enrich.ts`, and `src/server/services/enrichment.ts` runs the calls through `client.beta.messages.parse` with structured outputs, `effort: "low"`, and server-side fallback (`fallbacks: "default"`). The routes are `POST /api/bookmarks/:id/enrich` and `POST /api/bookmarks/:id/question`. The default model is `claude-opus-5-5`. Calls run outside the database request queue so a slow response does not block other requests. Logs record response IDs and token usage, never source text.
 
 ## When to call Claude
 
@@ -20,12 +20,12 @@ Begin with explicit enrichment on a few selected items. Confirm output quality a
 4. Request a structured result through the resolved SDK version where supported. Validate it with Zod before writing it. Check lengths, topic count, and empty fields in application code. Schema validity alone does not establish factual accuracy.
 5. Save the result with the source reference, model ID, prompt version, and a hash of normalized input. Keep existing enrichment until a replacement validates. Reuse a matching result on repeat requests.
 
-Proposed result contract for enrichment:
+Enrichment result contract (the app also asks for a short title, used only when the bookmark has none):
 
 ```json
 {
   "summary": "Explains how TCP acknowledgments track bytes.",
-  "learningTakeaway": "Read an ACK as the next byte the receiver expects.",
+  "takeaway": "Read an ACK as the next byte the receiver expects.",
   "topics": ["Computer Networks", "TCP"]
 }
 ```

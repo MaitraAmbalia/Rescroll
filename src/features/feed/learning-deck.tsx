@@ -8,6 +8,7 @@ import {
   useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent,
 } from "react";
 import { ClaudePanel } from "@/features/bookmarks/claude-panel";
+import { LibraryList } from "@/features/bookmarks/library-list";
 import { ImportForm } from "@/features/imports/import-form";
 import { QuestionForm } from "@/features/revision/question-form";
 import { api, toDeckBookmark, useLocalLibrary, type ReviewCard, type SavedBookmark } from "./local-library";
@@ -100,7 +101,6 @@ export function LearningDeck() {
   const [temporaryProgress, setTemporaryProgress] = useState<Progress>();
   const progress = temporaryProgress ?? parseProgress(saved);
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("learn");
-  const [libraryFilter, setLibraryFilter] = useState<"all" | "later">("all");
   const [revealed, setRevealed] = useState(false);
   const [tried, setTried] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState("");
@@ -320,7 +320,6 @@ export function LearningDeck() {
 
   function openQuestions(id: string) {
     setQuestionBookmark(id);
-    setLibraryFilter("all");
     selectTab("library");
   }
 
@@ -383,36 +382,28 @@ export function LearningDeck() {
               </section>
             )}
             {tab === "library" && ready && (
-              <section className="library-panel" aria-label="Bookmarks">
-                {!sample && <ImportForm onImported={refresh} />}
-                <div className="library-filters" aria-label="Filter bookmarks">
-                  <button type="button" aria-pressed={libraryFilter === "all"} onClick={() => setLibraryFilter("all")}>All bookmarks</button>
-                  <button type="button" aria-pressed={libraryFilter === "later"} onClick={() => setLibraryFilter("later")}>For later</button>
-                </div>
-                <ul className="library-list">
-                  {bookmarks.filter(({ id }) => libraryFilter === "all" || (later.has(id) && !done.has(id))).map((bookmark) => (
-                    <li key={bookmark.id}>
-                      <div className="library-row">
-                      <span className={`library-icon theme-${bookmark.theme}`}><bookmark.Icon size={21} /></span>
-                      <div><p>{bookmark.topic} · {done.has(bookmark.id) ? "Done" : later.has(bookmark.id) ? "For later" : "Unread"}</p>
-                        <a href={bookmark.url} target="_blank" rel="noreferrer">{bookmark.title}<ArrowUpRight size={15} /></a>
-                      </div>
-                      {sample && bookmark.question && <button type="button" className="review-toggle" aria-label={`Review ${bookmark.title}`} aria-pressed={Boolean(progress.review[bookmark.id])} onClick={() => toggleReview(bookmark)}><RotateCcw size={15} /><span>Review</span></button>}
-                        {!sample && <button type="button" className="review-toggle" aria-label={`Questions for ${bookmark.title}`} aria-expanded={questionBookmark === bookmark.id} onClick={() => setQuestionBookmark(questionBookmark === bookmark.id ? undefined : bookmark.id)}><CircleHelp size={15} /><span>Questions</span></button>}
-                      </div>
-                      {!sample && questionBookmark === bookmark.id && (() => {
-                        const item = library?.items.find(({ id }) => id === bookmark.id);
-                        return <>
-                          {aiEnabled && item && <ClaudePanel item={item} onBookmark={updateItem} onCard={updateCard} />}
-                          <QuestionForm bookmarkId={bookmark.id} cards={(library?.cards ?? []).filter(({ bookmarkId }) => bookmarkId === bookmark.id)} onChange={updateCard} />
-                        </>;
-                      })()}
-                    </li>
-                  ))}
-                </ul>
-                {sample && <button className="quiet-button" type="button" onClick={() => changeMode(false)}>Back to local library</button>}
-                {libraryFilter === "later" && !bookmarks.some(({ id }) => later.has(id) && !done.has(id)) && <p className="library-empty">Bookmarks you swipe left on will appear here.</p>}
-              </section>
+              <>
+                <LibraryList
+                  bookmarks={bookmarks}
+                  stateOf={(id) => done.has(id) ? "done" : later.has(id) ? "later" : "unread"}
+                  openId={questionBookmark}
+                  onToggle={(id) => setQuestionBookmark(questionBookmark === id ? undefined : id)}
+                  importPanel={sample ? undefined : <ImportForm onImported={refresh} />}
+                  importOpenByDefault={!sample && !bookmarks.length}
+                  renderAction={sample ? (bookmark) => bookmark.question && (
+                    <button type="button" className="review-toggle" aria-label={`Review ${bookmark.title}`} aria-pressed={Boolean(progress.review[bookmark.id])} onClick={() => toggleReview(bookmark)}><RotateCcw size={15} /><span>Review</span></button>
+                  ) : undefined}
+                  renderDetails={sample ? undefined : (bookmark) => {
+                    const item = library?.items.find(({ id }) => id === bookmark.id);
+                    return <>
+                      {aiEnabled && item && <ClaudePanel item={item} onBookmark={updateItem} onCard={updateCard} />}
+                      {!aiEnabled && item?.rawText && <p className="saved-text">{item.rawText}</p>}
+                      <QuestionForm bookmarkId={bookmark.id} cards={(library?.cards ?? []).filter(({ bookmarkId }) => bookmarkId === bookmark.id)} onChange={updateCard} />
+                    </>;
+                  }}
+                />
+                {sample && <button className="quiet-button back-button" type="button" onClick={() => changeMode(false)}>Back to local library</button>}
+              </>
             )}
 
             {tab !== "library" && shown && (
@@ -435,13 +426,19 @@ export function LearningDeck() {
                     <div className="card-content">
                       {tab === "learn" ? (
                         <>
-                          <div className="card-meta"><span>{shown.source}</span>{shown.time && <span><Clock3 size={15} />{shown.time} min read</span>}</div>
+                          <div className="card-meta">
+                            {shown.origin && <span>{shown.origin}</span>}
+                            <span>{shown.source}</span>
+                            {shown.date && <span>{shown.date}</span>}
+                            {shown.time && <span><Clock3 size={15} />{shown.time} min read</span>}
+                          </div>
                           <h2>{shown.title}</h2>
-                          {shown.description && <p>{shown.description}</p>}
+                          {shown.description && <p className="card-text">{shown.description}</p>}
+                          {shown.takeaway && <p className="card-takeaway"><strong>Takeaway</strong>{shown.takeaway}</p>}
                           <div className="card-links">
                             <a href={shown.url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={17} /></a>
                             {sample && shown.question && <button type="button" className="review-toggle" aria-label="Review this bookmark" aria-pressed={Boolean(progress.review[shown.id])} onClick={() => toggleReview(shown)}><RotateCcw size={15} /><span>Review</span></button>}
-                            {!sample && <button type="button" className="review-toggle" onClick={() => openQuestions(shown.id)}><CircleHelp size={15} /><span>Questions</span></button>}
+                            {!sample && <button type="button" className="review-toggle" onClick={() => openQuestions(shown.id)}><CircleHelp size={15} /><span>Details</span></button>}
                           </div>
                         </>
                       ) : shown.question && (

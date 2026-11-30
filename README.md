@@ -16,9 +16,9 @@ The first version uses text and link cards. Bookmarks can have zero questions, a
 
 ## Implementation status
 
-Open Library to paste links, upload a WhatsApp TXT export, or import an X bookmarks CSV. The app saves imports to the local SQLite database, deduplicates URLs, and queues up to five eligible bookmarks. Swipe left for Later or right for Done. Done persists the bookmark status and earns 20 XP. Undo restores the latest decision in the current session. The Library shows deferred bookmarks and lets you save questions and enable review individually.
+Open Library to paste links, upload a WhatsApp TXT export, choose the `messages*.html` files from a chat HTML export (Telegram, or WhatsApp imported into Telegram), or import an X bookmarks CSV. Chat HTML and CSV files are parsed in the browser and sent in batches, so large exports work. The app saves imports to the local SQLite database, deduplicates URLs, and queues up to five eligible bookmarks. Swipe left for Later or right for Done. Done persists the bookmark status and earns 20 XP. Undo restores the latest decision in the current session. The Library shows deferred bookmarks and lets you save questions and enable review individually.
 
-Bookmark status, questions, and review dates are kept in SQLite. The session, Later filter, XP, and streak are stored in the current browser. The sample deck is available from an empty library. Live Claude enrichment remains future work.
+Bookmark status, questions, and review dates are kept in SQLite. The session, Later filter, XP, and streak are stored in the current browser. The sample deck is available from an empty library. With Claude turned on, each bookmark's **Questions** panel can summarize saved text into a summary, takeaway, and topics, and draft a review question that starts disabled.
 
 ## Stack
 
@@ -28,7 +28,7 @@ Bookmark status, questions, and review dates are kept in SQLite. The session, La
 | UI | Tailwind CSS and Lucide | Shared styles and simple controls |
 | Data | SQLite via Node and Drizzle | Local persistence with a versioned schema |
 | Validation | Zod | Check user input, configuration, and model output |
-| AI | Claude API through the Anthropic adapter in AI SDK | Summarize excerpts, suggest topics, and generate optional questions |
+| AI | Claude API through the official Anthropic TypeScript SDK, with structured outputs | Summarize excerpts, suggest topics, and generate optional questions |
 | Tooling | npm and ESLint | Repeatable installs and checks |
 
 Claude is the selected model provider. Parsing, URL validation, deduplication, progress, and scheduling use application code. The local reading and review APIs run with AI disabled.
@@ -64,10 +64,10 @@ Set these keys in `.env` when you want to exercise AI features:
 ```dotenv
 AI_PROVIDER=anthropic
 ANTHROPIC_API_KEY=
-ANTHROPIC_MODEL=
+ANTHROPIC_MODEL=claude-opus-5-5
 ```
 
-Fill in an API key and a model ID available to its Claude Console workspace. Leave `AI_PROVIDER=none` for local development without API calls. The current import, learning, and review workflows run without invoking the provider. A synthetic excerpt smoke test is the first Claude integration milestone. See [Claude integration](docs/CLAUDE.md) for request design, costs, and failure handling.
+Restart the app after changing `.env`. Leave `ANTHROPIC_API_KEY` empty if you have signed in with `ant auth login`. Leave `AI_PROVIDER=none` to run without API calls; import, learning, and review never call Claude. Requests opt into server-side fallback, so a safety-classifier decline is retried on Anthropic's recommended fallback model. Only saved text is sent, never whole exports or sender names. See [Claude integration](docs/CLAUDE.md) for request design, costs, and failure handling.
 
 To summarize and classify every bookmark that has saved text, keep `npm run dev` running and use:
 
@@ -91,7 +91,7 @@ The script calls the same enrich endpoint as the Library, skips items already cl
 | `src/features/revision/` | Question creation and review UI |
 | `src/server/services/` | Workflows coordinating storage and Claude |
 | `src/server/db/` | Schema and connection |
-| `src/server/ai/` | Model selection and future prompts and schemas |
+| `src/server/ai/` | Claude client, prompts, and output schemas |
 | `data/` | Local database and private exports |
 | `docs/` | Reference guides and development decisions |
 
